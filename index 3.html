@@ -1,0 +1,178 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
+<title>Neuro Atlas</title>
+<style>
+:root{--ink:#4a2340;--blush:#fbdce6;--petal:#fff3f7;--rose:#c2255c;--line:#efb6c9}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--petal);color:var(--ink);font:16px/1.45 ui-rounded,-apple-system,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header,nav{display:flex;flex-wrap:wrap;gap:6px;padding:8px;align-items:center;background:#fffc;backdrop-filter:blur(12px)}
+button,select,input{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);border-radius:14px;background:#fff;padding:6px 12px;max-width:100%}
+button.on{background:var(--rose);color:#fff}
+main{flex:1;display:flex;min-height:0}
+#stage{flex:1;display:flex;flex-direction:column;min:0;min-width:0;min-height:0}
+#map{flex:1;min-height:0;width:100%;touch-action:none;background:#fff;user-select:none;-webkit-user-select:none}
+aside{width:360px;overflow:auto;padding:14px;border-left:1px solid var(--line)}
+aside.shut{display:none}
+@media(orientation:portrait){main{flex-direction:column}aside{width:auto;height:45%;border:0;border-top:1px solid var(--line)}}
+.c *{fill:var(--blush);stroke:#8a4a6c;stroke-width:1.5}
+.t *{fill:#e6d6fa;stroke:#7b52a8;stroke-width:1.5}
+.v *{fill:none;stroke:#e0527f;stroke-width:5;stroke-linecap:round}
+.f *{fill:#bfe4f5;stroke:#3f7f9e}
+.pin circle{fill:#fff;stroke:var(--rose);stroke-width:3}.pin .hit{fill:transparent;stroke:none}.pin.sel .dot{fill:var(--rose)}
+text{font-size:9px;fill:var(--ink);stroke:#fff;stroke-width:3px;paint-order:stroke;text-anchor:middle}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:12px;margin:10px 0}
+.ring{display:inline-block;width:88px;text-align:center;font-size:12px;vertical-align:top;margin:4px 0}
+.ring i{display:grid;place-items:center;margin:auto;width:48px;height:48px;border-radius:50%;font-style:normal;background:radial-gradient(#fff 55%,#0000 57%),conic-gradient(var(--rose) var(--p),var(--blush) 0)}
+.buddy{float:right;width:48px;height:48px;object-fit:contain;margin-left:8px}
+h2{font-size:20px;margin:4px 0}
+</style></head><body>
+<header><button id="back">‹ Back</button><select id="bank" aria-label="Question bank"></select><select id="topic" aria-label="Topic"></select><select id="view" aria-label="Atlas view"></select><button id="home">Home</button><button id="exp">Explain</button><button id="drawer">Inspector</button></header>
+<main><div id="stage"><svg id="map"></svg><nav id="tools"></nav></div><aside id="side"></aside></main>
+<script src="bank.js"></script>
+<script>
+const $=q=>document.querySelector(q),map=$('#map'),side=$('#side');
+const T=['Brainstem and cranial nerves','Cerebellum, basal ganglia, motor','Thalamus and limbic','Cortex and language','Spinal cord','Vascular and stroke','Ventricles and herniation'];
+const BN={anatomy:'Anatomy',physiology:'Physiology',clinicals:'Clinicals'};
+const MN={p:'Pin Spot',t:'Typed recall',l:'Lesion and exam'};
+const VT={lat:3,mid:6,bs:0,bg:1,cow:5,sc:4};
+const m=s=>s+'<g transform="matrix(-1 0 0 1 400 0)">'+s+'</g>';
+const E=(x,y,a,b,s='')=>`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" style="${s}"/>`;
+const D=(d,s='')=>`<path d="${d}" style="${s}"/>`;
+const V={
+lat:{n:'Lateral hemisphere',c:D('M55 150C50 80 120 35 210 40S355 90 350 160C345 200 300 205 260 205C230 245 150 245 130 205C90 215 58 190 55 150Z')+E(300,230,45,28)+D('M235 215Q250 250 245 292L272 292Q265 245 278 215Z')+D('M190 42Q215 100 185 165','fill:none')+D('M110 185Q190 170 280 125','fill:none'),
+p:'pre,180,85,Precentral gyrus,Primary motor cortex|post,232,90,Postcentral gyrus,Primary somatosensory cortex|broca,128,160,Broca area,Speech production; dominant inferior frontal gyrus|wern,258,164,Wernicke area,Language comprehension; posterior superior temporal gyrus|occ,325,140,Occipital lobe,Primary visual cortex lies mostly medially|cb,300,230,Cerebellum,Coordinates the same side of the body'},
+mid:{n:'Midsagittal and ventricles',c:D('M50 145C45 60 130 30 210 32S360 80 355 155C340 190 290 180 260 170C200 175 130 195 90 190C60 185 52 170 50 145Z')+E(305,225,46,34)+D('M205 155Q240 150 240 175Q265 200 245 225Q235 255 240 295L215 295Q215 245 195 220Q180 195 205 155Z')+E(218,140,22,14),
+t:D('M115 135C125 68 272 68 286 135','fill:none;stroke-width:12'),
+f:D('M130 128Q190 78 265 130Q200 106 130 128Z')+E(192,147,7,22)+D('M194 165Q232 172 252 205','fill:none;stroke-width:5')+D('M250 202L272 218L245 232Z'),
+p:'cc,200,86,Corpus callosum,Main commissure between hemispheres|lv,148,118,Lateral ventricle,Drains through the foramen of Monro|v3,192,145,Third ventricle,Midline slit between the thalami|thal,230,138,Thalamus,Relay to cortex for all senses except olfaction|hypo,176,172,Hypothalamus,Autonomic and endocrine control|mb,210,192,Midbrain,CN III and IV arise here|aq,236,176,Cerebral aqueduct,Narrowest part of the ventricular path|v4,256,216,Fourth ventricle,Between pons and cerebellum'},
+bs:{n:'Medulla and pons (dorsal up)',c:D('M30 100Q40 55 100 60Q160 55 170 100Q180 160 135 215Q100 240 65 215Q20 160 30 100Z')+D('M230 100Q240 55 300 60Q360 55 370 100Q390 200 300 235Q210 200 230 100Z'),
+f:D('M75 61Q100 85 125 61Z')+D('M272 62Q300 90 328 62Z'),
+t:E(82,205,15,20)+E(118,205,15,20)+E(88,160,8,26)+E(112,160,8,26)+E(292,97,7,7)+E(308,97,7,7),
+p:'xii,112,96,Hypoglossal nucleus,Lesion deviates the tongue to the same side|sol,144,83,Solitary nucleus,Taste and visceral afferents|stn5,155,117,Spinal trigeminal nucleus,Ipsilateral face pain and temperature|na,135,146,Nucleus ambiguus,Motor to palate and larynx (IX and X)|ml,108,166,Medial lemniscus,Contralateral touch and proprioception|pyr,119,208,Pyramid,Corticospinal fibres above the decussation|mlf,306,95,MLF,Links CN VI and III nuclei|abd,338,115,Abducens nucleus,Ipsilateral horizontal gaze centre|fac,328,152,Facial nucleus,Motor to muscles of facial expression'},
+bg:{n:'Basal ganglia and internal capsule (axial)',c:E(200,150,165,138,'fill:#fff')+m(E(232,78,17,24,'fill:#f4a9c4')+E(230,185,22,36,'fill:#f4a9c4')+D('M262 140L288 112L288 172Z','fill:#f4a9c4')+D('M292 105Q342 142 292 188Z','fill:#f4a9c4')),
+t:m(D('M262 72L248 135L272 222','fill:none;stroke-width:9')),
+f:E(200,185,4,30)+m(D('M203 50L212 62L206 108Z')),
+p:'caud,232,78,Caudate head,Bulges into the frontal horn|al,257,100,Anterior limb of internal capsule,Between caudate and lentiform|genu,248,135,Genu,Carries corticobulbar fibres|pl,262,185,Posterior limb,Corticospinal and sensory fibres|thal,226,185,Thalamus,VPL body; VPM face; VL motor|gp,278,142,Globus pallidus,GPi is a main output nucleus|put,310,145,Putamen,Common site of hypertensive bleed|stn,228,240,Subthalamic nucleus,Lies below this slice; shown projected'},
+cow:{n:'Circle of Willis (anterior up)',v:D('M180 100V35M220 100V35M180 75H220')+m(D('M220 100L238 122M238 120Q290 100 355 110M236 126L225 170M200 180L225 170Q285 158 325 192M200 245L232 295M222 280Q262 270 282 248')+E(238,121,4,4))+D('M200 180V245'),
+p:'aca,220,48,Anterior cerebral artery,Contralateral leg weakness|acom,200,75,Anterior communicating artery,Common aneurysm site|mca,305,104,Middle cerebral artery,Face and arm; aphasia if dominant|ica,240,122,Internal carotid artery,Gives rise to ACA and MCA|pcom,231,148,Posterior communicating artery,Aneurysm can cause a CN III palsy|pca,278,170,Posterior cerebral artery,Contralateral homonymous hemianopia|ba,200,215,Basilar artery,Occlusion can cause locked-in syndrome|va,224,283,Vertebral artery,Gives off PICA|pica,262,267,PICA,Supplies the lateral medulla'},
+sc:{n:'Spinal cord tracts (dorsal up)',c:E(200,155,150,125)+D('M140 80Q180 100 190 135H210Q220 100 260 80Q250 130 235 155Q280 190 250 235Q215 215 205 180H195Q185 215 150 235Q120 190 165 155Q150 130 140 80Z','fill:#f4a9c4'),
+t:D('M184 36L196 125H204L216 36Z')+m(D('M219 40L258 55L222 105L209 118Z')+E(298,140,27,34)+E(288,218,28,22)),
+p:'fg,200,60,Fasciculus gracilis,Ipsilateral leg proprioception and vibration|fc,240,70,Fasciculus cuneatus,Ipsilateral arm proprioception and vibration|lcst,298,140,Lateral corticospinal tract,Ipsilateral motor below the lesion|stt,288,220,Spinothalamic tract,Contralateral pain and temperature|ah,247,215,Anterior horn,Lower motor neurons|awc,200,170,Anterior white commissure,Crossing spinothalamic fibres'}};
+for(const v of Object.values(V))v.p=v.p.split('|').map(s=>{const a=s.split(',');return{id:a[0],x:+a[1],y:+a[2],n:a[3],note:a[4]}});
+
+const KB=[
+['Midbrain holds CN III and IV nuclei, pons V to VIII, medulla IX, X and XII (VIII spans pons and medulla). Motor nuclei lie medial, sensory lateral.','Corticospinal fibres run ventrally and cross at the pyramidal decussation. The MLF links VI to the opposite III.','Crossed signs, ipsilateral cranial nerve with contralateral body findings, localize to the brainstem.','The rule of 4s places medial structures: motor pathway, medial lemniscus, MLF, motor nuclei.','INO is named for the side of the eye that cannot adduct.'],
+['Striatum is caudate plus putamen; the pallidum, subthalamic nucleus and substantia nigra complete the loop.','Direct pathway facilitates movement. Indirect pathway suppresses it via the subthalamic nucleus.','Basal ganglia lesions give contralateral movement disorders; cerebellar lesions give ipsilateral ataxia.','Test finger to nose, heel to shin, rapid alternating movements and tandem gait.','Romberg tests proprioception and vestibular input, not the cerebellum itself.'],
+['Thalamus flanks the third ventricle; hypothalamus lies below it.','VPL relays body sensation, VPM face, LGN vision, MGN hearing. The Papez circuit links hippocampus, mammillary bodies, anterior thalamus and cingulate.','Thalamic stroke can cause contralateral sensory loss and later pain.','Mammillary body damage accompanies Wernicke-Korsakoff syndrome.','LGN is for light (vision), MGN is for music (hearing).'],
+['Motor cortex is precentral, sensory postcentral, language areas perisylvian in the dominant hemisphere.','The arcuate fasciculus connects Wernicke and Broca areas.','Broca aphasia is non-fluent; Wernicke is fluent with poor comprehension; conduction impairs repetition.','Check fluency, comprehension, repetition and naming.','Nondominant parietal lesions cause contralateral neglect.'],
+['Dorsal columns sit posteriorly, lateral corticospinal laterally, spinothalamic anterolaterally.','Dorsal columns cross in the medulla; spinothalamic fibres cross within a few levels of entry.','Brown-Sequard: ipsilateral weakness and proprioceptive loss, contralateral pain and temperature loss.','Babinski and Hoffmann signs suggest upper motor neuron involvement.','Reflexes can be absent early in acute cord injury (spinal shock).'],
+['Internal carotids supply the anterior circulation; vertebrobasilar arteries supply the posterior.','ACA covers medial leg areas, MCA lateral face and arm areas, PCA occipital cortex.','Lateral medullary syndrome follows vertebral or PICA occlusion.','Lenticulostriate branches of the MCA supply much of the striatum and capsule.','A sudden severe headache needs assessment for subarachnoid haemorrhage.'],
+['Lateral ventricles drain to the third, then the aqueduct, the fourth, and the subarachnoid space.','Choroid plexus makes about 500 mL of CSF a day; volume is about 150 mL.','Herniations: subfalcine, uncal, central and tonsillar.','Cushing triad: hypertension, bradycardia, irregular breathing.','Lumbar puncture can be dangerous with a mass effect.']];
+
+let P={r:{},days:{},img:{},set:{depth:'High',diff:'High',size:'High',goal:40,mixed:false}};
+let U={panel:'home',bank:'anatomy',topic:-1,view:'lat',pin:null,q:null,queue:[],res:null,run:0,op:1,labels:true,hide:{},iso:false,answer:''};
+const H=[];let vb=[0,0,400,300],shown;
+
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('neuro',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=no});
+async function save(){const s=JSON.stringify(P);try{localStorage.setItem('neuro',s)}catch(e){}try{(await idb()).transaction('kv','readwrite').objectStore('kv').put(s,'P')}catch(e){}}
+async function load(){let s;try{const d=await idb();s=await new Promise(ok=>{const r=d.transaction('kv').objectStore('kv').get('P');r.onsuccess=()=>ok(r.result);r.onerror=()=>ok()})}catch(e){}try{s=s||localStorage.getItem('neuro')}catch(e){}if(s)Object.assign(P,JSON.parse(s))}
+
+const snap=()=>JSON.stringify({u:U,r:P.r,days:P.days});
+const push=()=>{H.push(snap());if(H.length>60)H.shift()};
+function go(c){push();U={...U,...c};render()}
+const all=()=>U.bank==='mixed'?Object.values(BANKS).flat():BANKS[U.bank];
+const items=()=>all().filter(i=>U.topic<0||i[1]===U.topic);
+const item=id=>Object.values(BANKS).flat().find(i=>i[0]===id);
+const due=i=>!P.r[i[0]]||P.r[i[0]].due<=Date.now();
+const day=d=>d.toLocaleDateString('sv');
+function streak(){const d=new Date();if(!P.days[day(d)])d.setDate(d.getDate()-1);let n=0;while(P.days[day(d)]){n++;d.setDate(d.getDate()-1)}return n}
+function card(q){const i=q[0]&&item(q[0]);return{q:q[0]||null,res:null,pin:null,answer:'',iso:false,view:i?i[3].split(':')[0]:U.view}}
+function start(k){const max={High:40,Medium:20,Low:10}[P.set.size];const q=items().filter(i=>(k==='a'||i[2]===k)&&due(i)).slice(0,max).map(i=>i[0]);go({panel:'quiz',queue:q,run:0,...card(q)})}
+
+function bud(k){if(P.img[k])return `<img class="buddy" alt="" src="${P.img[k]}">`;
+const top={hi:D('M14 14Q16 4 24 9Q32 2 34 14','fill:#f4a9c4'),zip:D('M26 1L17 14H24L21 22L33 9H26Z','fill:#ffd166'),care:D('M24 15C10 6 19-1 24 5C29-1 38 6 24 15Z','fill:#e0527f'),tip:D('M24 2V10M12 6L17 12M36 6L31 12','stroke:#e8a100;stroke-width:3')}[k];
+return `<svg class="buddy" viewBox="0 0 48 48" aria-hidden="true">${E(24,29,18,16,'fill:#fbdce6;stroke:#8a4a6c')}${top}${E(17,28,2,3,'fill:#4a2340')}${E(31,28,2,3,'fill:#4a2340')}${E(13,34,3,2,'fill:#f08aab')}${E(35,34,3,2,'fill:#f08aab')}${D('M20 34Q24 38 28 34','fill:none;stroke:#4a2340;stroke-width:2')}</svg>`}
+
+const norm=s=>s.toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\b(the|a|an)\b/g,'').replace(/\s+/g,' ').trim();
+function lev(a,b){let r=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=r[0];r[0]=i;for(let j=1;j<=b.length;j++){const t=r[j];r[j]=Math.min(r[j]+1,r[j-1]+1,p+(a[i-1]!==b[j-1]));p=t}}return r[b.length]}
+const sides=s=>(s.match(/\b(left|right|ipsilateral|contralateral)\b/g)||[]).join();
+function match(input,answers){const x=norm(input),extra={High:0,Medium:1,Low:2}[P.set.diff];return!!x&&answers.split('|').some(a=>{a=norm(a);return sides(x)===sides(a)&&lev(x,a)<=Math.floor(a.length/8)+extra})}
+
+function result(ok){const i=item(U.q);go({res:ok?'ok':'no',pin:i[3].split(':')[1],run:ok?U.run+1:0})}
+function grade(g){push();const id=U.q,s={e:2.5,i:0,n:0,...P.r[id]};
+if(!g){s.n=0;s.i=0;s.e=Math.max(1.3,s.e-.2)}else{s.i=g===1?Math.max(1,s.i*1.2):s.n===0?(g===3?4:1):s.n===1&&g===2?3:Math.max(1,s.i)*s.e*(g===3?1.3:1);s.e=Math.max(1.3,s.e+(g===1?-.15:g===3?.15:0));s.n++}
+s.due=Date.now()+(g?s.i*864e5:6e4);P.r={...P.r,[id]:s};const d=day(new Date());P.days={...P.days,[d]:(P.days[d]||0)+1};
+const q=U.queue.slice(1);if(!g)q.push(id);U={...U,queue:q,...card(q)};save();render()}
+
+const topicNow=()=>U.q?item(U.q)[1]:U.topic>=0?U.topic:VT[U.view];
+function ask(q){const t=topicNow(),words=norm(q).split(' ').filter(w=>w.length>2);
+const corpus=[...KB[t].join(' ').split(/(?<=\.) /),...all().filter(i=>i[1]===t).map(i=>i[6]),...Object.entries(V).filter(([k])=>VT[k]===t).flatMap(([,v])=>v.p.map(p=>p.n+': '+p.note+'.'))];
+const hit=corpus.map(s=>[words.filter(w=>norm(s).includes(w)).length,s]).filter(a=>a[0]).sort((a,b)=>b[0]-a[0]).slice(0,4);
+return hit.length?'<ul><li>'+hit.map(a=>a[1]).join('<li>')+'</ul>':'<p>The offline notes for this topic have nothing on that yet. Try a structure, tract or sign name.</p>'}
+
+const btn=(a,l,c='')=>`<button data-a="${a}" class="${c}">${l}</button>`;
+function panel(){const S=P.set,v=V[U.view],p=v.p.find(x=>x.id===U.pin);
+if(U.panel==='home'){const d=P.days[day(new Date())]||0;return bud('hi')+`<h2>Your study desk</h2><p>Today ${d} of ${S.goal}, streak ${streak()} days${d>=S.goal?'. Daily goal met!':''}</p>
+<div class="card">${['p','t','l'].map(k=>btn('start:'+k,`${MN[k]} (${items().filter(i=>i[2]===k&&due(i)).length})`)).join(' ')} ${btn('start:a','All due','on')}</div>
+<div class="card">${bud('tip')}<b>${T[topicNow()]}</b><br>${btn('explain','Explain this topic','on')}</div>
+${T.map((n,t)=>{const a=all().filter(i=>i[1]===t),x=a.length?Math.round(100*a.filter(i=>(P.r[i[0]]||{}).i>=7).length/a.length):0;return`<span class="ring"><i style="--p:${x}%">${x}%</i>${n}</span>`}).join('')}
+<p>${btn('settings','Settings and backup')}</p>`}
+if(U.panel==='explain'){const t=topicNow();return bud('tip')+`<h2>${T[t]}</h2>${p?`<div class="card"><b>${p.n}</b><br>${p.note}</div>`:''}
+${['Anatomy','Pathways','Clinical correlation','Exam pearl','Common trap'].slice(0,{High:5,Medium:4,Low:2}[S.depth]).map((h,i)=>`<p><b>${h}.</b> ${KB[t][i]}</p>`).join('')}
+<input id="qa" placeholder="Ask about this topic"> ${btn('ask','Ask')}<div id="ans"></div>`}
+if(U.panel==='settings'){const sel=k=>`<select data-s="${k}">${['High','Medium','Low'].map(o=>`<option ${S[k]===o?'selected':''}>${o}</option>`).join('')}</select>`;
+return`<h2>Settings</h2><p>Detail ${sel('depth')}</p><p>Difficulty (typing strictness) ${sel('diff')}</p><p>Session size ${sel('size')}</p><p>Daily goal <input data-s="goal" type="number" min="1" value="${S.goal}"></p><p><label><input data-s="mixed" type="checkbox" ${S.mixed?'checked':''}> Allow Mixed / All tracks</label></p>
+<div class="card">${bud('tip')}Back up now and then.<br>${btn('export','Save backup')}<p>Restore <input type="file" accept=".json" data-f="restore"></p></div>
+<h2>Your stickers</h2>${Object.entries({hi:'Welcome',zip:'Pin Spot',care:'Encouragement',tip:'Tips'}).map(([k,n])=>`<div class="card">${bud(k)}${n}<input type="file" accept="image/*" data-f="${k}"></div>`).join('')}`}
+if(U.panel==='quiz'){if(!U.q)return bud('zip')+`<h2>Queue cleared!</h2><p>Nothing else is due in this selection.</p>${btn('home','Back to desk','on')}`;
+const i=item(U.q),[k,loc]=[i[2],i[3].split(':')[1]],target=V[U.view].p.find(x=>x.id===loc);
+let h=(k==='p'?bud('zip'):'')+`<p>${BN[Object.keys(BANKS).find(b=>BANKS[b].includes(i))]}, ${MN[k]}. ${U.queue.length} left${k==='p'?`, run of ${U.run}`:''}</p><h2>${i[4]}</h2>`;
+if(!U.res){if(k!=='t')h+='<p>Tap a pin on the atlas.</p>';if(k!=='p')h+=`<input id="ty" autocomplete="off" autocapitalize="off" placeholder="Type your answer" value="${U.answer}"> ${btn('check','Check','on')}<p>${['nucleus','fasciculus','ipsilateral','contralateral','left','right','syndrome','Babinski','internuclear'].map(c=>btn('chip:'+c,c)).join(' ')}</p>`;return h+btn('reveal','Show answer')}
+return h+`<div class="card">${U.res==='ok'?bud('hi')+'<b>Correct.</b>':bud('care')+'<b>Not yet, and that is fine.</b>'}<br>${i[5]?i[5].split('|')[0]:target.n}<br>${i[6]}</div>${['Again','Hard','Good','Easy'].map((n,g)=>btn('grade:'+g,n,g===(U.res==='ok'?2:0)?'on':'')).join(' ')} ${btn('explain','Explain')}`}
+return bud('tip')+`<h2>${p?p.n:v.n}</h2><p>${p?p.note:'Tap a pin for notes.'}</p>${btn('explain','Explain','on')}`}
+
+function draw(){const v=V[U.view];if(shown!==U.view){vb=[0,0,400,300];shown=U.view}
+const quiz=U.panel==='quiz'&&U.q&&!U.res;
+map.innerHTML=['c','f','t','v'].filter(l=>v[l]&&!U.hide[l]).map(l=>`<g class="${l}" opacity="${U.iso?.15:U.op}">${v[l]}</g>`).join('')+(U.hide.p?'':v.p.filter(p=>!U.iso||p.id===U.pin).map(p=>`<g class="pin ${p.id===U.pin?'sel':''}" data-p="${p.id}"><circle class="hit" cx="${p.x}" cy="${p.y}" r="14"/><circle class="dot" cx="${p.x}" cy="${p.y}" r="6"/>${U.labels&&!quiz?`<text x="${p.x}" y="${p.y-10}">${p.n}</text>`:''}</g>`).join(''));setVB()}
+const setVB=()=>map.setAttribute('viewBox',vb.join(' '));
+
+function render(){$('#bank').innerHTML=Object.entries({...BN,...(P.set.mixed?{mixed:'Mixed / All tracks'}:{})}).map(([k,n])=>`<option value="${k}" ${k===U.bank?'selected':''}>${n}</option>`).join('');
+$('#topic').innerHTML=['All topics',...T].map((n,i)=>`<option value="${i-1}" ${i-1===U.topic?'selected':''}>${n}</option>`).join('');
+$('#view').innerHTML=Object.entries(V).map(([k,v])=>`<option value="${k}" ${k===U.view?'selected':''}>${v.n}</option>`).join('');
+$('#tools').innerHTML=Object.entries({c:'Tissue',t:'Tracts',v:'Vessels',f:'Ventricles',p:'Pins'}).map(([k,n])=>btn('layer:'+k,n,U.hide[k]?'':'on')).join('')+btn('labels','Labels',U.labels?'on':'')+btn('iso','Isolate',U.iso?'on':'')+btn('reset','Reset zoom')+`<label>Opacity <input id="op" type="range" min=".15" max="1" step=".05" value="${U.op}"></label>`;
+side.innerHTML=panel();draw()}
+
+const A={start,home:()=>go({panel:'home',q:null,res:null,pin:null}),explain:()=>go({panel:'explain'}),settings:()=>go({panel:'settings'}),
+grade:g=>grade(+g),reveal:()=>result(false),check:()=>{const i=item(U.q),x=$('#ty').value;if(x.trim())result(match(x,i[5]))},
+chip:c=>{const t=$('#ty');t.value=(t.value+' '+c).trim();U.answer=t.value;t.focus()},
+ask:()=>$('#ans').innerHTML=ask($('#qa').value),
+layer:k=>{U.hide={...U.hide,[k]:!U.hide[k]};render()},labels:()=>{U.labels=!U.labels;render()},
+iso:()=>{const p=V[U.view].p.find(x=>x.id===U.pin);if(!p)return;U.iso=!U.iso;vb=U.iso?[p.x-100,p.y-75,200,150]:[0,0,400,300];render()},
+reset:()=>{vb=[0,0,400,300];setVB()},
+export:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(P)],{type:'application/json'}));a.download='neuro-backup.json';a.click()}};
+document.onclick=e=>{const b=e.target.closest('[data-a]');if(b){const[a,v]=b.dataset.a.split(':');A[a](v)}};
+document.oninput=e=>{if(e.target.id==='ty')U.answer=e.target.value;if(e.target.id==='op'){U.op=+e.target.value;draw()}};
+document.onchange=e=>{const t=e.target,s=t.dataset.s,f=t.dataset.f;
+if(s){P.set[s]=t.type==='checkbox'?t.checked:s==='goal'?Math.max(1,+t.value||40):t.value;if(!P.set.mixed&&U.bank==='mixed')U.bank='anatomy';save();render()}
+if(f&&t.files[0]){const r=new FileReader();r.onload=()=>{try{if(f==='restore'){const d=JSON.parse(r.result);if(!d.r||!d.set)throw 0;P=d}else P.img[f]=r.result;save();render()}catch(x){side.insertAdjacentHTML('afterbegin','<p>That file is not a Neuro Atlas backup.</p>')}};f==='restore'?r.readAsText(t.files[0]):r.readAsDataURL(t.files[0])}};
+$('#back').onclick=()=>{if(!H.length)return;const s=JSON.parse(H.pop());U=s.u;P.r=s.r;P.days=s.days;save();render()};
+$('#home').onclick=A.home;$('#exp').onclick=A.explain;$('#drawer').onclick=()=>side.classList.toggle('shut');
+$('#bank').onchange=e=>go({bank:e.target.value,panel:'home',q:null,res:null});
+$('#topic').onchange=e=>go({topic:+e.target.value,panel:'home',q:null,res:null});
+$('#view').onchange=e=>go({view:e.target.value,pin:null,iso:false,q:null,res:null,panel:'atlas'});
+
+const pts=new Map();let moved=0;
+map.onpointerdown=e=>{if(!pts.size)moved=0;pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size>1)moved=99};
+addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p)return;const o=[...pts.values()],gap=()=>o.length>1?Math.hypot(o[0][0]-o[1][0],o[0][1]-o[1][1]):0,before=gap(),k=Math.max(vb[2]/map.clientWidth,vb[3]/map.clientHeight),dx=e.clientX-p[0],dy=e.clientY-p[1];
+moved+=Math.abs(dx)+Math.abs(dy);p[0]=e.clientX;p[1]=e.clientY;if(moved<10)return;vb[0]-=dx*k/o.length;vb[1]-=dy*k/o.length;
+if(before&&gap()){const w=Math.min(600,Math.max(100,vb[2]*before/gap()));vb[0]+=(vb[2]-w)/2;vb[1]+=(vb[3]-w*.75)/2;vb[2]=w;vb[3]=w*.75}setVB()});
+addEventListener('pointerup',e=>{if(!pts.delete(e.pointerId)||pts.size||moved>=10)return;const g=e.target.closest('[data-p]');if(!g)return;const id=g.dataset.p;
+if(U.panel==='quiz'&&U.q){const i=item(U.q);if(!U.res&&i[2]!=='t')result(i[3]===U.view+':'+id)}else go({pin:id,panel:'atlas'})});
+addEventListener('pointercancel',e=>pts.delete(e.pointerId));
+
+load().then(render);
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
